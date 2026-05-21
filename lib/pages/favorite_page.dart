@@ -10,18 +10,20 @@ class FavoritePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Favorite Meals"),
+        title: const Text("Favorite Meals", style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.redAccent,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      // PERBAIKAN UTAMA: Dibungkus GetBuilder supaya UI mendengarkan fungsi update() dari controller
       body: GetBuilder<AppController>(
         builder: (auth) {
-          // Mengambil list data ter-update langsung di dalam builder
           final List<MealModel> favorites = auth.getFavoriteMeals();
 
           if (favorites.isEmpty) {
             return const Center(
-              child: Text("Belum ada makanan favorit."),
+              child: Text(
+                "Belum ada makanan favorit.",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
             );
           }
 
@@ -31,6 +33,7 @@ class FavoritePage extends StatelessWidget {
               final meal = favorites[index];
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                elevation: 2,
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
@@ -40,7 +43,7 @@ class FavoritePage extends StatelessWidget {
                       height: 50,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.broken_image),
+                          const Icon(Icons.broken_image, size: 40),
                     ),
                   ),
                   title: Text(
@@ -53,22 +56,26 @@ class FavoritePage extends StatelessWidget {
                   trailing: IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
                     onPressed: () {
-                      // Menghapus data dari Hive & otomatis memicu refresh UI karena ada GetBuilder
+                      // Aksi hapus data 
                       auth.toggleFavorite(meal);
-                      auth.update(); // Memanggil update() untuk refresh UI setelah toggle favorit
+                      
+                      // Jika update() sudah ditaruh di dalam controller, baris di bawah ini bisa dihapus:
+                      auth.update(); 
+
                       Get.snackbar(
                         "Removed",
                         "${meal.strMeal} dihapus dari favorit",
                         snackPosition: SnackPosition.BOTTOM,
-                        backgroundColor: Colors.red,
+                        backgroundColor: Colors.red.withValues(alpha: 0.9),
                         colorText: Colors.white,
+                        margin: const EdgeInsets.all(10),
                       );
                     },
                   ),
                   onTap: () async {
-                    // Berpindah ke detail dan menunggu re-update saat kembali
+                    // Berpindah ke detail dan otomatis refresh saat kembali
                     await Get.toNamed('/meal/${meal.idMeal}');
-                    auth.update(); // Memanggil update() untuk refresh UI setelah kembali
+                    auth.update(); 
                   },
                 ),
               );

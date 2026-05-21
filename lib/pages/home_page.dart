@@ -5,19 +5,20 @@ import '../models/food_model.dart';
 
 class HomePage extends StatelessWidget {
   HomePage({super.key}) {
-    // Memanggil API pertama kali menggunakan String biasa dari controller-mu
+    // Memanggil API pertama kali menggunakan String kategori default dari controller
     controller.fetchMealsByCategory(controller.selectedCategory);
   }
 
+  // Mencari instance controller yang sudah ada atau membuat baru jika belum di-inject
   final AppController controller = Get.put(AppController());
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        // currentUsername tetap menggunakan .value karena di controller-mu tipenya .obs
-        title: Obx(() => Text("Halo , ${controller.currentUsername.value}")),
+        title: Obx(() => Text("Halo, ${controller.currentUsername.value}", style: const TextStyle(color: Colors.white))),
         backgroundColor: Colors.blue,
+        iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
             icon: const Icon(Icons.favorite),
@@ -30,7 +31,7 @@ class HomePage extends StatelessWidget {
             onPressed: () {
               controller.clearSession();
               Get.offAllNamed('/login');
-              Get.snackbar("Logged Out", "Berhasil keluar dari akun");
+              Get.snackbar("Logged Out", "Berhasil keluar dari akun", snackPosition: SnackPosition.BOTTOM);
             },
           ),
         ],
@@ -39,28 +40,26 @@ class HomePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
-            padding: EdgeInsets.all(10),
+            padding: EdgeInsets.all(16),
             child: Text(
               "Makan Bang!",
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
           ),
 
-          // PILIHAN KATEGORI (Menggunakan GetBuilder karena selectedCategory bukan .obs)
+          // PILIHAN KATEGORI
           GetBuilder<AppController>(
             builder: (auth) {
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: auth.categories.map((category) {
-                  // Membandingkan String biasa tanpa .value
                   bool isSelected = auth.selectedCategory == category;
                   return ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isSelected ? Colors.blue : Colors.grey,
-                      foregroundColor: Colors.white,
+                      backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
+                      foregroundColor: isSelected ? Colors.white : Colors.black87,
                     ),
                     onPressed: () {
-                      // Set kategori baru secara manual lalu panggil API
                       auth.selectedCategory = category;
                       auth.fetchMealsByCategory(category);
                     },
@@ -72,17 +71,14 @@ class HomePage extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // DAFTAR MAKANAN (Menggunakan GetBuilder mengikuti fungsi update() di controller-mu)
+          // DAFTAR MAKANAN
           Expanded(
             child: GetBuilder<AppController>(
               builder: (auth) {
-                //bebas mau pakai nama apa saja, karena ini bukan .obs
-                // Membaca boolean biasa tanpa .value
                 if (auth.isLoading) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                // Membaca List biasa tanpa .value
                 if (auth.meals.isEmpty) {
                   return const Center(
                     child: Text("Tidak ada makanan ditemukan."),
@@ -96,10 +92,8 @@ class HomePage extends StatelessWidget {
                     bool isFav = auth.isFavorite(meal.idMeal);
 
                     return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      elevation: 2,
                       child: ListTile(
                         leading: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
@@ -116,9 +110,7 @@ class HomePage extends StatelessWidget {
                           meal.strMeal,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        // Subtitle menampilkan String biasa dari controller
                         subtitle: Text(auth.selectedCategory),
-
                         trailing: IconButton(
                           icon: Icon(
                             isFav ? Icons.favorite : Icons.favorite_border,
@@ -127,24 +119,23 @@ class HomePage extends StatelessWidget {
                           onPressed: () {
                             bool akanDitambahkan = !isFav;
                             auth.toggleFavorite(meal);
-                            auth.update(); // Memanggil update() untuk refresh UI setelah toggle favorit
+                            auth.update(); 
                             
                             Get.snackbar(
-                              akanDitambahkan
-                                  ? "Added to Favorites"
-                                  : "Removed from Favorites",
+                              akanDitambahkan ? "Added to Favorites" : "Removed from Favorites",
                               "${meal.strMeal} ${akanDitambahkan ? 'ditambahkan ke' : 'dihapus dari'} favorit",
                               snackPosition: SnackPosition.BOTTOM,
-                              backgroundColor: akanDitambahkan
-                                  ? Colors.green
-                                  : Colors.red,
+                              backgroundColor: akanDitambahkan ? Colors.green : Colors.red,
                               colorText: Colors.white,
                               duration: const Duration(seconds: 1),
                             );
                           },
                         ),
-                        onTap: () {
-                          Get.toNamed('/meal/${meal.idMeal}');
+                        onTap: () async {
+                          // 🛠️ FIX: Menggunakan async-await agar ketika kembali dari DetailPage, 
+                          // halaman Home otomatis me-refresh tampilan ikon hatinya.
+                          await Get.toNamed('/meal/${meal.idMeal}');
+                          auth.update(); 
                         },
                       ),
                     );

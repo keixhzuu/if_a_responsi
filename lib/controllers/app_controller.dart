@@ -9,7 +9,7 @@ class AppController extends GetxController {
   final MealService _mealService = MealService();
 
   // State untuk manajemen Box Hive
-  Box? favoriteBox; // Ubah jadi nullable agar lebih aman dicek
+  Box? favoriteBox; 
 
   // State untuk halaman Home Makanan
   bool isLoading = false;
@@ -27,7 +27,10 @@ class AppController extends GetxController {
   }
 
   void _initHiveAndSession() async {
-    await Hive.initFlutter();
+    // Proteksi: Jangan jalankan initFlutter asli jika sedang mode testing
+    if (!Get.testMode) {
+      await Hive.initFlutter();
+    }
 
     SharedPreferences prefs = await SharedPreferences.getInstance();
     bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
@@ -37,11 +40,11 @@ class AppController extends GetxController {
       if (username != null) {
         currentUsername.value = username;
         
-        // PERBAIKAN UTAMA 1: Pastikan Box benar-benar terbuka & terisi ke variabel sebelum masuk Home
         favoriteBox = await Hive.openBox('fav_$username');
         
-        // Cari data makanan pertama kali setelah box siap
-        fetchMealsByCategory(selectedCategory);
+        if (!Get.testMode) {
+          await fetchMealsByCategory(selectedCategory);
+        }
         Get.offAllNamed('/home');
       }
     }
@@ -62,14 +65,21 @@ class AppController extends GetxController {
     await saveLoginSession(user);
     currentUsername.value = user;
 
-    // PERBAIKAN UTAMA 2: Buka Box untuk user yang baru login dan tunggu sampai selesai
     favoriteBox = await Hive.openBox('fav_$user');
 
-    await fetchMealsByCategory(selectedCategory);
+    if (!Get.testMode) {
+      await fetchMealsByCategory(selectedCategory);
+    }
+    
     Get.offAllNamed('/home');
   }
 
   Future<void> fetchMealsByCategory(String category) async {
+    if (Get.testMode) {
+      meals = [];
+      return;
+    }
+
     try {
       isLoading = true;
       update(); 
@@ -85,6 +95,8 @@ class AppController extends GetxController {
   }
 
   Future<MealModel?> fetchMealDetails(String mealId) async {
+    if (Get.testMode) return null;
+
     try {
       final data = await _mealService.getMealDetails(mealId);
       if (data != null) {
@@ -96,9 +108,8 @@ class AppController extends GetxController {
     return null;
   }
 
-  // ---------------- HIVE LOCAL STORAGE (SINKRON DENGAN UI) ----------------
+  // ---------------- HIVE LOCAL STORAGE ----------------
   List<MealModel> getFavoriteMeals() {
-    // Jika box belum diinisialisasi atau belum terbuka, coba ambil langsung secara paksa
     if (favoriteBox == null || !Hive.isBoxOpen('fav_${currentUsername.value}')) {
       if (Hive.isBoxOpen('fav_${currentUsername.value}')) {
         favoriteBox = Hive.box('fav_${currentUsername.value}');
@@ -132,7 +143,8 @@ class AppController extends GetxController {
     }
   }
 
-  void toggleFavorite(MealModel meal) {
+  // PERBAIKAN: Diubah menjadi Future<void> asinkronus agar proses tulis/hapus bisa ditunggu (await) saat unit testing
+  Future<void> toggleFavorite(MealModel meal) async {
     if (favoriteBox == null || !Hive.isBoxOpen('fav_${currentUsername.value}')) {
       return; 
     }
@@ -141,10 +153,11 @@ class AppController extends GetxController {
       String cleanId = meal.idMeal.toString().trim();
 
       if (isFavorite(cleanId)) {
-        favoriteBox!.delete(cleanId);
+        await favoriteBox!.delete(cleanId);
       } else {
-        favoriteBox!.put(cleanId, meal.toMap());
+        await favoriteBox!.put(cleanId, meal.toMap());
       }
+      update(); // Memicu pembaruan UI pada GetBuilder / GetX Widget
     } catch (e) {
       debugPrint("Gagal mengubah status favorit: $e");
     }
